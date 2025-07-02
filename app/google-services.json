@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "836800891372",
+    "project_id": "glowbook-3ba40",
+    "storage_bucket": "glowbook-3ba40.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:836800891372:android:009aa03be46a19469c18c9",
+        "android_client_info": {
+          "package_name": "com.fianlly"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB5qh_YJt3RTtPrHfGbcMcRmd4wjcG8U_M"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
