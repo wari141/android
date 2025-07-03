@@ -41,6 +41,7 @@ android {
 }
 
 dependencies {
+
     implementation(libs.firebase.database)
     val nav_version = "2.9.0"
 

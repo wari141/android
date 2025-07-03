@@ -1,9 +1,13 @@
 package com.fianlly
+
 import android.icu.text.NumberFormat
+import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.annotation.RequiresApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -38,21 +42,23 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.fianlly.ui.theme.FianllyTheme
+import com.google.firebase.database.FirebaseDatabase
+import java.time.LocalDate
+import java.time.LocalDate.now
 import java.util.Locale
-
 import kotlin.random.Random
 
 
 class MainActivity : ComponentActivity() {
+    @RequiresApi(Build.VERSION_CODES.O)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            FianllyTheme {
+            FianllyTheme() {
+
                 val items = remember { mutableStateListOf<Item>() }
                 ProfitCalculatorScreen()
 
@@ -61,24 +67,27 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
 data class Item(
     val id: Int,
     val style: String,
     val cost: Double,
 
 
-)
-{val employed: Double = cost * 0.4
+    ) {
+    val employed: Double = cost * 0.4
     val finisher: Double = employed * 0.2
     val grossProfit: Double = cost - employed - finisher
 
 }
+
 data class Expense(
     val id: Int = Random.nextInt(), // For unique identification in lists
     val name: String,
     val cost: Double
 )
 
+@RequiresApi(Build.VERSION_CODES.O)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfitCalculatorScreen() {
@@ -94,7 +103,9 @@ fun ProfitCalculatorScreen() {
     val totalGrossProfit = items.sumOf { it.grossProfit }
     val totalExpenses = expenses.sumOf { it.cost }
     val netProfit = totalGrossProfit - totalExpenses
-
+    val database = FirebaseDatabase.getInstance()
+    // Example: reference to the root, or a specific child node
+    val myRef = database.getReference("path/to/your/data")
 
 
     val kenyaLocale = Locale("sw", "KE") // Swahili in Kenya, or "en", "KE" for English in Kenya
@@ -105,14 +116,10 @@ fun ProfitCalculatorScreen() {
     var dailySummary by remember { mutableStateOf<String?>(null) }
 
 
-
-
-
-
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Profit Calculator") },
+                title = { Text("Glowbook") },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primaryContainer,
                     titleContentColor = MaterialTheme.colorScheme.primary
@@ -149,13 +156,22 @@ fun ProfitCalculatorScreen() {
                     onClick = {
                         val cost = costInput.toDoubleOrNull()
                         if (styleInput.isNotBlank() && cost != null && cost > 0) {
-                            items.add(
-                                Item(
-                                    id = items.size + 1, // Simple ID generation
-                                    style = styleInput,
-                                    cost = cost
-                                )
-                            )
+                            val newItem = Item(id = items.size + 1, style = styleInput, cost = cost) // Consider a more robust ID generation
+
+                            // --- Firebase Save for Item (Style) ---
+                            val database = FirebaseDatabase.getInstance()
+                            val stylesRef = database.getReference("dailyStyles/${LocalDate.now()}") // Example path
+                            stylesRef.push().setValue(newItem)
+                                .addOnSuccessListener {
+                                    Log.d("Firebase", "Style saved successfully!")
+                                    items.add(newItem) // Add to local list after successful save
+                                }
+                                .addOnFailureListener { e ->
+                                    Log.w("Firebase", "Error saving style", e)
+                                    // Handle error (e.g., show a Snackbar)
+                                }
+                            // --- End Firebase Save ---
+
                             styleInput = ""
                             costInput = ""
                         }
@@ -165,6 +181,7 @@ fun ProfitCalculatorScreen() {
                     Text("Add Style")
                 }
             }
+
 
             // Display Added Items
             if (items.isNotEmpty()) {
@@ -205,34 +222,51 @@ fun ProfitCalculatorScreen() {
                 Spacer(modifier = Modifier.height(8.dp))
                 Button(
                     onClick = {
-                        val cost = expenseCostInput.toDoubleOrNull()
+                        val cost = expenseCostInput.toDoubleOrNull() // Use expenseCostInput
                         if (expenseNameInput.isNotBlank() && cost != null && cost > 0) {
-                            expenses.add(
-                                Expense(
-                                    name = expenseNameInput,
-                                    cost = cost
-                                )
+                            val newExpense = Expense( // Create an Expense object
+                                // id can be generated by Firebase or use Random.nextInt() if not using Firebase for IDs here
+                                name = expenseNameInput,
+                                cost = cost
                             )
+
+                            // --- Firebase Save for Expense (Optional) ---
+                            val database = FirebaseDatabase.getInstance()
+                            // Example: Save expenses to a different path
+                            val expensesRef = database.getReference("dailyExpenses/${now()}")
+                            expensesRef.push().setValue(newExpense)
+                                .addOnSuccessListener {
+                                    Log.d("Firebase", "Expense saved successfully!")
+                                    // Add to local list after successful save, or listen for Firebase changes
+                                    expenses.add(newExpense) // Add to the local expenses list
+                                }
+                                .addOnFailureListener { e ->
+                                    Log.w("Firebase", "Error saving expense", e)
+                                    // Handle error
+                                }
+                            // --- End Firebase Save ---
+
+                            // Clear expense inputs
                             expenseNameInput = ""
                             expenseCostInput = ""
                         }
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text("Add Expense")
+                    Text("Add Expense") // Changed button text
                 }
             }
 
             // Display Added Expenses
             if (expenses.isNotEmpty()) {
-                item {
+                item { // This item block is for the "Expenses Added" title
                     Text("Expenses Added", style = MaterialTheme.typography.headlineSmall)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 }
-                items(expenses, key = { it.id }) { expense ->
+                items(expenses, key = { it.id }) { expense -> // This items block iterates through expenses
                     ExpenseCard(expense, currencyFormatter)
                 }
-                item {
+                item { // This item block is for "Total Expenses"
                     Text(
                         "Total Expenses: ${currencyFormatter.format(totalExpenses)}",
                         style = MaterialTheme.typography.titleMedium,
@@ -254,24 +288,20 @@ fun ProfitCalculatorScreen() {
                 )
             }
 
+            // Button to Show Daily Summary
             item {
                 Spacer(modifier = Modifier.height(24.dp)) // Add some spacing
                 Button(
                     onClick = {
-                        // Calculate the summary when the button is clicked
                         val totalStyleCosts = items.sumOf { it.cost }
-                        // totalExpenses is already calculated
-                        // netProfit is already calculated
-
-                        // Format the summary string
                         val summaryText = """
-                Daily Financial Summary:
-                ---------------------------
-                Total Style Costs: ${currencyFormatter.format(totalStyleCosts)}
-                Total Expenses: ${currencyFormatter.format(totalExpenses)}
-                ---------------------------
-                Net Profit: ${currencyFormatter.format(netProfit)}
-            """.trimIndent()
+                            Daily Financial Summary:
+                            ---------------------------
+                            Total Style Costs: ${currencyFormatter.format(totalStyleCosts)}
+                            Total Expenses: ${currencyFormatter.format(totalExpenses)}
+                            ---------------------------
+                            Net Profit: ${currencyFormatter.format(netProfit)}
+                        """.trimIndent()
 
                         dailySummary = summaryText
                         showSummaryDialog = true
@@ -281,15 +311,17 @@ fun ProfitCalculatorScreen() {
                     Text("Show Daily Summary")
                 }
             }
-        }
+        } // Closing LazyColumn
+
+        // AlertDialog for Daily Summary (should be outside LazyColumn but inside Scaffold's content)
         if (showSummaryDialog && dailySummary != null) {
             AlertDialog(
                 onDismissRequest = {
                     showSummaryDialog = false
-                    dailySummary = null // Clear the summary when dialog is dismissed
+                    dailySummary = null
                 },
                 title = { Text("Daily Summary") },
-                text = { Text(dailySummary!!) }, // Use !! because we check for null
+                text = { Text(dailySummary!!) },
                 confirmButton = {
                     TextButton(onClick = {
                         showSummaryDialog = false
@@ -300,56 +332,52 @@ fun ProfitCalculatorScreen() {
                 }
             )
         }
-    }
-}
+    } // Closing Scaffold
+} // Closing ProfitCalculatorScreen composable
 
 
 
 
-
-@Composable
-fun ItemCard(item: Item, formatter: NumberFormat) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text("Style: ${item.style}", style = MaterialTheme.typography.titleMedium)
-            Text("Initial Cost: ${formatter.format(item.cost)}")
-            Text("Employed Cost (40%): ${formatter.format(item.employed)}")
-            Text("Finisher Cost (20% of Employed): ${formatter.format(item.finisher)}")
-            Text(
-                "Gross Profit: ${formatter.format(item.grossProfit)}",
-                fontWeight = FontWeight.Bold
-            )
-        }
-    }
-}
-
-@Composable
-fun ExpenseCard(expense: Expense, formatter: NumberFormat) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
+    @Composable
+    fun ItemCard(item: Item, formatter: NumberFormat) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
         ) {
-            Text(expense.name, style = MaterialTheme.typography.bodyLarge)
-            Text(formatter.format(expense.cost), style = MaterialTheme.typography.bodyLarge, color = Color.Red)
+            Column(modifier = Modifier.padding(16.dp)) {
+                Text("Style: ${item.style}", style = MaterialTheme.typography.titleMedium)
+                Text("Initial Cost: ${formatter.format(item.cost)}")
+                Text("Employed Cost (40%): ${formatter.format(item.employed)}")
+                Text("Finisher Cost (20% of Employed): ${formatter.format(item.finisher)}")
+                Text(
+                    "Gross Profit: ${formatter.format(item.grossProfit)}",
+                    fontWeight = FontWeight.Bold
+                )
+            }
         }
     }
-}
 
-
-@Preview(showBackground = true)
-@Composable
-fun DefaultPreview() {
-    FianllyTheme {
-        ProfitCalculatorScreen()
+    @Composable
+    fun ExpenseCard(expense: Expense, formatter: NumberFormat) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(expense.name, style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    formatter.format(expense.cost),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = Color.Red
+                )
+            }
+        }
     }
-}
+
+

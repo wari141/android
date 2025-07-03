@@ -1,11 +1,5 @@
 package com.fianlly
 
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.snapshots.SnapshotStateList
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
-
 //@Composable
 ////fun Navigator(items: SnapshotStateList<Item>) {
 //    val navController = rememberNavController()
