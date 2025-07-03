@@ -82,7 +82,7 @@ data class Item(
 }
 
 data class Expense(
-    val id: Int = Random.nextInt(), // For unique identification in lists
+    val id: Int = Random.nextInt(),
     val name: String,
     val cost: Double
 )
@@ -103,16 +103,17 @@ fun ProfitCalculatorScreen() {
     val totalGrossProfit = items.sumOf { it.grossProfit }
     val totalExpenses = expenses.sumOf { it.cost }
     val netProfit = totalGrossProfit - totalExpenses
+
+
     val database = FirebaseDatabase.getInstance()
-    // Example: reference to the root, or a specific child node
     val myRef = database.getReference("path/to/your/data")
 
 
-    val kenyaLocale = Locale("sw", "KE") // Swahili in Kenya, or "en", "KE" for English in Kenya
+    val kenyaLocale = Locale("sw", "KE")
 
     val currencyFormatter = remember { NumberFormat.getCurrencyInstance(kenyaLocale) }
     var showSummaryDialog by remember { mutableStateOf(false) }
-// State to hold the summary data (you might want a more structured class later)
+
     var dailySummary by remember { mutableStateOf<String?>(null) }
 
 
@@ -134,13 +135,12 @@ fun ProfitCalculatorScreen() {
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
-            // Section for adding new Items (Styles)
             item {
                 Text("Add New Style", style = MaterialTheme.typography.headlineSmall)
                 OutlinedTextField(
                     value = styleInput,
                     onValueChange = { styleInput = it },
-                    label = { Text("Style Name") }, // Corrected: Use a Text composable for the label
+                    label = { Text("Style Name") },
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(8.dp))
@@ -156,21 +156,26 @@ fun ProfitCalculatorScreen() {
                     onClick = {
                         val cost = costInput.toDoubleOrNull()
                         if (styleInput.isNotBlank() && cost != null && cost > 0) {
-                            val newItem = Item(id = items.size + 1, style = styleInput, cost = cost) // Consider a more robust ID generation
+                            val newItem = Item(
+                                id = items.size + 1,
+                                style = styleInput,
+                                cost = cost
+                            ) // Consider a more robust ID generation
 
-                            // --- Firebase Save for Item (Style) ---
+
                             val database = FirebaseDatabase.getInstance()
-                            val stylesRef = database.getReference("dailyStyles/${LocalDate.now()}") // Example path
+                            val stylesRef =
+                                database.getReference("dailyStyles/${LocalDate.now()}") // Example path
                             stylesRef.push().setValue(newItem)
                                 .addOnSuccessListener {
                                     Log.d("Firebase", "Style saved successfully!")
-                                    items.add(newItem) // Add to local list after successful save
+                                    items.add(newItem)
                                 }
                                 .addOnFailureListener { e ->
                                     Log.w("Firebase", "Error saving style", e)
-                                    // Handle error (e.g., show a Snackbar)
+
                                 }
-                            // --- End Firebase Save ---
+
 
                             styleInput = ""
                             costInput = ""
@@ -263,7 +268,9 @@ fun ProfitCalculatorScreen() {
                     Text("Expenses Added", style = MaterialTheme.typography.headlineSmall)
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
                 }
-                items(expenses, key = { it.id }) { expense -> // This items block iterates through expenses
+                items(
+                    expenses,
+                    key = { it.id }) { expense -> // This items block iterates through expenses
                     ExpenseCard(expense, currencyFormatter)
                 }
                 item { // This item block is for "Total Expenses"
@@ -289,95 +296,54 @@ fun ProfitCalculatorScreen() {
             }
 
             // Button to Show Daily Summary
-            item {
-                Spacer(modifier = Modifier.height(24.dp)) // Add some spacing
-                Button(
-                    onClick = {
-                        val totalStyleCosts = items.sumOf { it.cost }
-                        val summaryText = """
-                            Daily Financial Summary:
-                            ---------------------------
-                            Total Style Costs: ${currencyFormatter.format(totalStyleCosts)}
-                            Total Expenses: ${currencyFormatter.format(totalExpenses)}
-                            ---------------------------
-                            Net Profit: ${currencyFormatter.format(netProfit)}
-                        """.trimIndent()
 
-                        dailySummary = summaryText
-                        showSummaryDialog = true
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Show Daily Summary")
-                }
-            }
-        } // Closing LazyColumn
+            // Daily Summary Dialog
 
-        // AlertDialog for Daily Summary (should be outside LazyColumn but inside Scaffold's content)
-        if (showSummaryDialog && dailySummary != null) {
-            AlertDialog(
-                onDismissRequest = {
-                    showSummaryDialog = false
-                    dailySummary = null
-                },
-                title = { Text("Daily Summary") },
-                text = { Text(dailySummary!!) },
-                confirmButton = {
-                    TextButton(onClick = {
-                        showSummaryDialog = false
-                        dailySummary = null
-                    }) {
-                        Text("OK")
-                    }
-                }
+
+        }
+    }
+}
+
+@Composable
+fun ItemCard(item: Item, formatter: NumberFormat) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Style: ${item.style}", style = MaterialTheme.typography.titleMedium)
+            Text("Initial Cost: ${formatter.format(item.cost)}")
+            Text("Employed Cost (40%): ${formatter.format(item.employed)}")
+            Text("Finisher Cost (20% of Employed): ${formatter.format(item.finisher)}")
+            Text(
+                "Gross Profit: ${formatter.format(item.grossProfit)}",
+                fontWeight = FontWeight.Bold
             )
         }
-    } // Closing Scaffold
-} // Closing ProfitCalculatorScreen composable
+    }
+}
 
-
-
-
-    @Composable
-    fun ItemCard(item: Item, formatter: NumberFormat) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+@Composable
+fun ExpenseCard(expense: Expense, formatter: NumberFormat) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("Style: ${item.style}", style = MaterialTheme.typography.titleMedium)
-                Text("Initial Cost: ${formatter.format(item.cost)}")
-                Text("Employed Cost (40%): ${formatter.format(item.employed)}")
-                Text("Finisher Cost (20% of Employed): ${formatter.format(item.finisher)}")
-                Text(
-                    "Gross Profit: ${formatter.format(item.grossProfit)}",
-                    fontWeight = FontWeight.Bold
-                )
-            }
+            Text(expense.name, style = MaterialTheme.typography.bodyLarge)
+            Text(
+                formatter.format(expense.cost),
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.Red
+            )
         }
     }
-
-    @Composable
-    fun ExpenseCard(expense: Expense, formatter: NumberFormat) {
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(expense.name, style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    formatter.format(expense.cost),
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = Color.Red
-                )
-            }
-        }
-    }
+}
 
 
