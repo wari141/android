@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
+<<<<<<< HEAD
     <style name="Theme.Fianlly" parent="android:Theme.Material.Light.NoActionBar" />
+=======
+    <style name="Theme.Tekeit" parent="android:Theme.Material.Light.NoActionBar" />
+>>>>>>> fb6aa31 (f)
 </resources>

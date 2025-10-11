@@ -1,3 +1,7 @@
 <resources>
+<<<<<<< HEAD
     <string name="app_name">fianlly</string>
+=======
+    <string name="app_name">Tekeit</string>
+>>>>>>> fb6aa31 (f)
 </resources>

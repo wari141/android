@@ -19,6 +19,10 @@ dependencyResolutionManagement {
     }
 }
 
+<<<<<<< HEAD
 rootProject.name = "fianlly"
+=======
+rootProject.name = "Tekeit"
+>>>>>>> fb6aa31 (f)
 include(":app")
  
