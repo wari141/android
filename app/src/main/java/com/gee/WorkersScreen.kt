@@ -1,0 +1,498 @@
+package com.gee
+import android.widget.Toast
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableDoubleStateOf
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.google.firebase.Timestamp
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+
+data class HairstyleItem(
+    val id: String = "",
+    val styleName: String = "",
+    val totalCost: Double = 0.0
+)
+
+data class WorkerJob(
+    val workerEmail: String = "",
+    val workerName: String = "",
+    val styleName: String = "",
+    val earning: Double = 0.0,
+    val date: String = "",
+    val time: String = ""
+)
+
+@Composable
+fun WorkersScreen() {
+    val context = LocalContext.current
+    val auth = FirebaseAuth.getInstance()
+    val currentUser = auth.currentUser
+    val workerEmail = currentUser?.email ?: ""
+    val workerUid = currentUser?.uid ?: ""
+    val db = FirebaseFirestore.getInstance()
+
+    var workerName by remember { mutableStateOf("") }
+
+    var hairstyles by remember { mutableStateOf(listOf<HairstyleItem>()) }
+    var selectedStyle by remember { mutableStateOf("") }
+    var selectedStyleId by remember { mutableStateOf("") }
+    var selectedCost by remember { mutableDoubleStateOf(0.0) }
+    var commissionPercent by remember { mutableDoubleStateOf(0.0) }
+    var commission by remember { mutableDoubleStateOf(0.0) }
+    var expanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        db.collection("users")
+            .document(workerUid)
+            .get()
+            .addOnSuccessListener { document ->
+                val firstName = document.getString("firstname") ?: ""
+                val surname = document.getString("surname") ?: ""
+                workerName = "$firstName $surname".trim()
+            }
+
+        db.collection("hairstyles")
+            .get()
+            .addOnSuccessListener { result ->
+                val list = mutableListOf<HairstyleItem>()
+                for (doc in result) {
+                    val name = doc.getString("styleName") ?: ""
+                    val cost = doc.getDouble("totalCost") ?: 0.0
+                    list.add(
+                        HairstyleItem(
+                            id = doc.id,
+                            styleName = name,
+                            totalCost = cost
+                        )
+                    )
+                }
+                hairstyles = list
+            }
+
+        db.collection("settings")
+            .document("salon_rules")
+            .get()
+            .addOnSuccessListener { document ->
+                commissionPercent = document.getDouble("commissionPercent") ?: 0.0
+            }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+    ) {
+        Text(
+            text = "Select Hairstyle",
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Box {
+            OutlinedTextField(
+                value = selectedStyle,
+                onValueChange = { },
+                label = { Text("Select Hairstyle") },
+                readOnly = true,
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { expanded = true }
+            )
+
+            DropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false }
+            ) {
+                hairstyles.forEach { item ->
+                    DropdownMenuItem(
+                        text = { Text(item.styleName) },
+                        onClick = {
+                            selectedStyle = item.styleName
+                            selectedStyleId = item.id
+                            selectedCost = item.totalCost
+                            commission = (commissionPercent / 100.0) * item.totalCost
+                            expanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        if (selectedStyle.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(20.dp))
+
+            Text(
+                text = "Your total Earning is: $commission",
+                style = MaterialTheme.typography.titleLarge
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            Button(
+                onClick = {
+                    val calendar = Calendar.getInstance()
+                    val exactDay = calendar.get(Calendar.DAY_OF_MONTH)
+                    val exactMonth = calendar.get(Calendar.MONTH) + 1
+                    val exactYear = calendar.get(Calendar.YEAR)
+                    val exactDate = SimpleDateFormat(
+                        "yyyy-MM-dd",
+                        Locale.getDefault()
+                    ).format(Date())
+
+                    val job = hashMapOf(
+                        "workerEmail" to workerEmail,
+                        "workerName" to workerName,
+                        "workerUid" to workerUid,
+                        "hairstyleId" to selectedStyleId,
+                        "styleName" to selectedStyle,
+                        "earning" to commission,
+                        "timestamp" to Timestamp.now(),
+                        "exactDay" to exactDay,
+                        "exactMonth" to exactMonth,
+                        "exactYear" to exactYear,
+                        "exactDate" to exactDate
+                    )
+
+                    db.collection("worker_jobs")
+                        .add(job)
+                        .addOnSuccessListener {
+                            selectedStyle = ""
+                            selectedStyleId = ""
+                            selectedCost = 0.0
+                            commission = 0.0
+
+                            Toast.makeText(
+                                context,
+                                "Job saved successfully",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        .addOnFailureListener {
+                            Toast.makeText(
+                                context,
+                                "Failed to save job",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("Save Job")
+            }
+        }
+
+        Spacer(modifier = Modifier.height(30.dp))
+
+        WorkerEarningsSection(
+            email = workerEmail,
+            workerUid = workerUid
+        )
+    }
+}
+
+@Composable
+fun WorkerEarningsSection(
+    email: String,
+    workerUid: String
+) {
+    val db = FirebaseFirestore.getInstance()
+    var selectedTab by remember { mutableStateOf("Today") }
+    val jobsList = remember { mutableStateListOf<WorkerJob>() }
+    var totalEarnings by remember { mutableDoubleStateOf(0.0) }
+
+    fun loadTodayJobs() {
+        db.collection("worker_jobs")
+            .whereEqualTo("workerUid", workerUid)
+            .get()
+            .addOnSuccessListener { result ->
+                jobsList.clear()
+                totalEarnings = 0.0
+
+                val calendar = Calendar.getInstance()
+                val todayDay = calendar.get(Calendar.DAY_OF_MONTH)
+                val todayMonth = calendar.get(Calendar.MONTH) + 1
+                val todayYear = calendar.get(Calendar.YEAR)
+
+                for (doc in result) {
+                    val day = doc.getLong("exactDay")?.toInt() ?: -1
+                    val month = doc.getLong("exactMonth")?.toInt() ?: -1
+                    val year = doc.getLong("exactYear")?.toInt() ?: -1
+
+                    if (day == todayDay && month == todayMonth && year == todayYear) {
+                        val styleName = doc.getString("styleName") ?: ""
+                        val earning = doc.getDouble("earning") ?: 0.0
+                        val workerEmail = doc.getString("workerEmail") ?: ""
+                        val workerName = doc.getString("workerName") ?: ""
+                        val timestamp = doc.getTimestamp("timestamp")
+
+                        val dateText = if (timestamp != null) {
+                            SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                                .format(timestamp.toDate())
+                        } else {
+                            ""
+                        }
+
+                        val timeText = if (timestamp != null) {
+                            SimpleDateFormat("hh:mm a", Locale.getDefault())
+                                .format(timestamp.toDate())
+                        } else {
+                            ""
+                        }
+
+                        jobsList.add(
+                            WorkerJob(
+                                workerEmail = workerEmail,
+                                workerName = workerName,
+                                styleName = styleName,
+                                earning = earning,
+                                date = dateText,
+                                time = timeText
+                            )
+                        )
+                        totalEarnings += earning
+                    }
+                }
+            }
+    }
+
+    fun loadWeekJobs() {
+        db.collection("worker_jobs")
+            .whereEqualTo("workerUid", workerUid)
+            .get()
+            .addOnSuccessListener { result ->
+                jobsList.clear()
+                totalEarnings = 0.0
+
+                val now = Calendar.getInstance().time
+
+                for (doc in result) {
+                    val styleName = doc.getString("styleName") ?: ""
+                    val earning = doc.getDouble("earning") ?: 0.0
+                    val workerEmail = doc.getString("workerEmail") ?: ""
+                    val workerName = doc.getString("workerName") ?: ""
+                    val timestamp = doc.getTimestamp("timestamp")
+
+                    if (timestamp != null) {
+                        val jobDate = timestamp.toDate()
+                        val diffMillis = now.time - jobDate.time
+                        val diffDays = diffMillis / (1000 * 60 * 60 * 24)
+
+                        if (diffDays in 0..6) {
+                            val dateText = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                                .format(jobDate)
+
+                            val timeText = SimpleDateFormat("hh:mm a", Locale.getDefault())
+                                .format(jobDate)
+
+                            jobsList.add(
+                                WorkerJob(
+                                    workerEmail = workerEmail,
+                                    workerName = workerName,
+                                    styleName = styleName,
+                                    earning = earning,
+                                    date = dateText,
+                                    time = timeText
+                                )
+                            )
+                            totalEarnings += earning
+                        }
+                    }
+                }
+            }
+    }
+
+    fun loadMonthJobs() {
+        db.collection("worker_jobs")
+            .whereEqualTo("workerUid", workerUid)
+            .get()
+            .addOnSuccessListener { result ->
+                jobsList.clear()
+                totalEarnings = 0.0
+
+                val calendar = Calendar.getInstance()
+                val currentMonth = calendar.get(Calendar.MONTH) + 1
+                val currentYear = calendar.get(Calendar.YEAR)
+
+                for (doc in result) {
+                    val month = doc.getLong("exactMonth")?.toInt() ?: -1
+                    val year = doc.getLong("exactYear")?.toInt() ?: -1
+
+                    if (month == currentMonth && year == currentYear) {
+                        val styleName = doc.getString("styleName") ?: ""
+                        val earning = doc.getDouble("earning") ?: 0.0
+                        val workerEmail = doc.getString("workerEmail") ?: ""
+                        val workerName = doc.getString("workerName") ?: ""
+                        val timestamp = doc.getTimestamp("timestamp")
+
+                        val dateText = if (timestamp != null) {
+                            SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+                                .format(timestamp.toDate())
+                        } else {
+                            ""
+                        }
+
+                        val timeText = if (timestamp != null) {
+                            SimpleDateFormat("hh:mm a", Locale.getDefault())
+                                .format(timestamp.toDate())
+                        } else {
+                            ""
+                        }
+
+                        jobsList.add(
+                            WorkerJob(
+                                workerEmail = workerEmail,
+                                workerName = workerName,
+                                styleName = styleName,
+                                earning = earning,
+                                date = dateText,
+                                time = timeText
+                            )
+                        )
+                        totalEarnings += earning
+                    }
+                }
+            }
+    }
+
+    fun reloadJobs() {
+        when (selectedTab) {
+            "Today" -> loadTodayJobs()
+            "This Week" -> loadWeekJobs()
+            "This Month" -> loadMonthJobs()
+        }
+    }
+
+    LaunchedEffect(selectedTab) {
+        reloadJobs()
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        TabRow(
+            selectedTabIndex = when (selectedTab) {
+                "Today" -> 0
+                "This Week" -> 1
+                else -> 2
+            }
+        ) {
+            Tab(
+                selected = selectedTab == "Today",
+                onClick = { selectedTab = "Today" },
+                text = { Text("Today") }
+            )
+            Tab(
+                selected = selectedTab == "This Week",
+                onClick = { selectedTab = "This Week" },
+                text = { Text("This Week") }
+            )
+            Tab(
+                selected = selectedTab == "This Month",
+                onClick = { selectedTab = "This Month" },
+                text = { Text("This Month") }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        Text(
+            text = "Total Earnings: $totalEarnings",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(modifier = Modifier.height(10.dp))
+
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            items(jobsList) { job ->
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 6.dp)
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(12.dp)
+                    ) {
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Worker Email:", modifier = Modifier.weight(1f))
+                            Text(job.workerEmail, modifier = Modifier.weight(1.5f))
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Worker Name:", modifier = Modifier.weight(1f))
+                            Text(job.workerName, modifier = Modifier.weight(1.5f))
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Date:", modifier = Modifier.weight(1f))
+                            Text(job.date, modifier = Modifier.weight(1.5f))
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Time:", modifier = Modifier.weight(1f))
+                            Text(job.time, modifier = Modifier.weight(1.5f))
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Hair Type:", modifier = Modifier.weight(1f))
+                            Text(job.styleName, modifier = Modifier.weight(1.5f))
+                        }
+
+                        Spacer(modifier = Modifier.height(6.dp))
+
+                        Row(modifier = Modifier.fillMaxWidth()) {
+                            Text("Earning:", modifier = Modifier.weight(1f))
+                            Text(job.earning.toString(), modifier = Modifier.weight(1.5f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

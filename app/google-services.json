@@ -1,0 +1,68 @@
+{
+  "project_info": {
+    "project_number": "764214920350",
+    "project_id": "gee-curly",
+    "storage_bucket": "gee-curly.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:764214920350:android:274620e7c209d4b32ba78f",
+        "android_client_info": {
+          "package_name": "com.gee"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "764214920350-iq2bj43usf550nfm9l632rt641bo02hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDAFbepRtz9dKKuIGR9QTYXD1KvSpRryc4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "764214920350-iq2bj43usf550nfm9l632rt641bo02hn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:764214920350:android:0adc26cac869d9d72ba78f",
+        "android_client_info": {
+          "package_name": "com.geecurly"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "764214920350-iq2bj43usf550nfm9l632rt641bo02hn.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDAFbepRtz9dKKuIGR9QTYXD1KvSpRryc4"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "764214920350-iq2bj43usf550nfm9l632rt641bo02hn.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
