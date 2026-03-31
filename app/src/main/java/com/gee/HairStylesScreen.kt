@@ -35,7 +35,6 @@ fun Finisher(){
 
 }
 
-
 data class MismatchRecord(
     val day: String = "",
     val date: String = "",
@@ -280,6 +279,7 @@ fun WorkerPaymentScreen(workerUid: String, navController: NavController) {
         }
     }
 }
+
 data class HairstyleData(
     val id: String = "",
     val styleName: String = "",

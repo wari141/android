@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Button
@@ -61,7 +63,7 @@ fun AppNavigation() {
         composable("hairstyles") { HairstyleScreen() }
         composable("accounts") { AccountsScreen() }
         composable("settings") { SalonSettingsScreen() }
-        composable("secretary_settings") { SecretayrSettingsScreen() }
+        composable("secretary_screen") { SecretaryScreen(navController) }
         composable("workers_available") { WorkersAvailableScreen(navController) }
         composable("worker_payment/{workerUid}") { backStackEntry ->
             val workerUid = backStackEntry.arguments?.getString("workerUid") ?: ""

@@ -53,59 +53,83 @@ data class WorkerJob(
     val date: String = "",
     val time: String = ""
 )
-
 @Composable
 fun WorkersScreen() {
-    val context = LocalContext.current
     val auth = FirebaseAuth.getInstance()
     val currentUser = auth.currentUser
     val workerEmail = currentUser?.email ?: ""
     val workerUid = currentUser?.uid ?: ""
     val db = FirebaseFirestore.getInstance()
+    val context = LocalContext.current
 
     var workerName by remember { mutableStateOf("") }
 
-    var hairstyles by remember { mutableStateOf(listOf<HairstyleItem>()) }
+    var hairstyles by remember { mutableStateOf(listOf<HairstyleData>()) }
+    var workers by remember { mutableStateOf(listOf<WorkerItem>()) }
+
     var selectedStyle by remember { mutableStateOf("") }
     var selectedStyleId by remember { mutableStateOf("") }
-    var selectedCost by remember { mutableDoubleStateOf(0.0) }
-    var commissionPercent by remember { mutableDoubleStateOf(0.0) }
-    var commission by remember { mutableDoubleStateOf(0.0) }
-    var expanded by remember { mutableStateOf(false) }
+
+    var workerCommission by remember { mutableDoubleStateOf(0.0) }
+    var finisherAmount by remember { mutableDoubleStateOf(0.0) }
+
+    var selectedFinisherName by remember { mutableStateOf("") }
+    var selectedFinisherUid by remember { mutableStateOf("") }
+    var selectedFinisherEmail by remember { mutableStateOf("") }
+
+    var styleExpanded by remember { mutableStateOf(false) }
+    var finisherExpanded by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
-        db.collection("users")
-            .document(workerUid)
-            .get()
-            .addOnSuccessListener { document ->
-                val firstName = document.getString("firstname") ?: ""
-                val surname = document.getString("surname") ?: ""
-                workerName = "$firstName $surname".trim()
-            }
+        currentUser?.uid?.let { uid ->
+            db.collection("users").document(uid).get()
+                .addOnSuccessListener { userDoc ->
+                    val firstName = userDoc.getString("firstname") ?: ""
+                    val surname = userDoc.getString("surname") ?: ""
+                    workerName = "$firstName $surname".trim()
+                }
+        }
 
         db.collection("hairstyles")
             .get()
             .addOnSuccessListener { result ->
-                val list = mutableListOf<HairstyleItem>()
+                val list = mutableListOf<HairstyleData>()
                 for (doc in result) {
-                    val name = doc.getString("styleName") ?: ""
-                    val cost = doc.getDouble("totalCost") ?: 0.0
                     list.add(
-                        HairstyleItem(
+                        HairstyleData(
                             id = doc.id,
-                            styleName = name,
-                            totalCost = cost
+                            styleName = doc.getString("styleName") ?: "",
+                            totalCost = doc.getDouble("totalCost") ?: 0.0,
+                            labour = doc.getDouble("labour") ?: 0.0,
+                            commission = doc.getDouble("commission") ?: 0.0,
+                            finisher = doc.getDouble("finisher") ?: 0.0,
+                            grossProfit = doc.getDouble("grossProfit") ?: 0.0
                         )
                     )
                 }
                 hairstyles = list
             }
 
-        db.collection("settings")
-            .document("salon_rules")
+        db.collection("users")
             .get()
-            .addOnSuccessListener { document ->
-                commissionPercent = document.getDouble("commissionPercent") ?: 0.0
+            .addOnSuccessListener { result ->
+                val list = mutableListOf<WorkerItem>()
+                for (doc in result) {
+                    val role = doc.getString("role") ?: ""
+                    if (role.lowercase() == "worker" && doc.id != workerUid) {
+                        val name = (doc.getString("firstname") ?: "") + " " +
+                                (doc.getString("surname") ?: "")
+                        val email = doc.getString("email") ?: ""
+                        list.add(
+                            WorkerItem(
+                                uid = doc.id,
+                                name = name.trim(),
+                                email = email
+                            )
+                        )
+                    }
+                }
+                workers = list
             }
     }
 
@@ -114,17 +138,14 @@ fun WorkersScreen() {
             .fillMaxSize()
             .padding(20.dp)
     ) {
-        Text(
-            text = "Select Hairstyle",
-            style = MaterialTheme.typography.headlineSmall
-        )
+        Text("Select Hairstyle", style = MaterialTheme.typography.headlineSmall)
 
         Spacer(modifier = Modifier.height(10.dp))
 
         Box {
             OutlinedTextField(
                 value = selectedStyle,
-                onValueChange = { },
+                onValueChange = {},
                 label = { Text("Select Hairstyle") },
                 readOnly = true,
                 modifier = Modifier.fillMaxWidth()
@@ -133,83 +154,126 @@ fun WorkersScreen() {
             Box(
                 modifier = Modifier
                     .matchParentSize()
-                    .clickable { expanded = true }
+                    .clickable { styleExpanded = true }
             )
 
             DropdownMenu(
-                expanded = expanded,
-                onDismissRequest = { expanded = false }
+                expanded = styleExpanded,
+                onDismissRequest = { styleExpanded = false }
             ) {
-                hairstyles.forEach { item ->
+                hairstyles.forEach { hair ->
                     DropdownMenuItem(
-                        text = { Text(item.styleName) },
+                        text = { Text(hair.styleName) },
                         onClick = {
-                            selectedStyle = item.styleName
-                            selectedStyleId = item.id
-                            selectedCost = item.totalCost
-                            commission = (commissionPercent / 100.0) * item.totalCost
-                            expanded = false
+                            selectedStyle = hair.styleName
+                            selectedStyleId = hair.id
+                            workerCommission = hair.commission
+                            finisherAmount = hair.finisher
+                            styleExpanded = false
                         }
                     )
                 }
             }
         }
 
-        if (selectedStyle.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
-            Text(
-                text = "Your total Earning is: $commission",
-                style = MaterialTheme.typography.titleLarge
+        Box {
+            OutlinedTextField(
+                value = selectedFinisherName,
+                onValueChange = {},
+                label = { Text("Select Finisher (Optional)") },
+                readOnly = true,
+                modifier = Modifier.fillMaxWidth()
             )
 
-            Spacer(modifier = Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .clickable { finisherExpanded = true }
+            )
+
+            DropdownMenu(
+                expanded = finisherExpanded,
+                onDismissRequest = { finisherExpanded = false }
+            ) {
+                workers.forEach { worker ->
+                    DropdownMenuItem(
+                        text = { Text("${worker.name} (${worker.email})") },
+                        onClick = {
+                            selectedFinisherName = worker.name
+                            selectedFinisherUid = worker.uid
+                            selectedFinisherEmail = worker.email
+                            finisherExpanded = false
+                        }
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(20.dp))
+
+        if (selectedStyle.isNotEmpty()) {
+            Text("Your Commission: $workerCommission")
+            Text("Finisher Amount: $finisherAmount")
+
+            Spacer(modifier = Modifier.height(16.dp))
 
             Button(
                 onClick = {
                     val calendar = Calendar.getInstance()
+
                     val exactDay = calendar.get(Calendar.DAY_OF_MONTH)
                     val exactMonth = calendar.get(Calendar.MONTH) + 1
                     val exactYear = calendar.get(Calendar.YEAR)
-                    val exactDate = SimpleDateFormat(
+
+                    val exactDate = java.text.SimpleDateFormat(
                         "yyyy-MM-dd",
-                        Locale.getDefault()
-                    ).format(Date())
+                        java.util.Locale.getDefault()
+                    ).format(java.util.Date())
+
+                    val exactTime = java.text.SimpleDateFormat(
+                        "hh:mm a",
+                        java.util.Locale.getDefault()
+                    ).format(java.util.Date())
+
+                    val exactDayName = java.text.SimpleDateFormat(
+                        "EEEE",
+                        java.util.Locale.getDefault()
+                    ).format(java.util.Date())
 
                     val job = hashMapOf(
-                        "workerEmail" to workerEmail,
-                        "workerName" to workerName,
                         "workerUid" to workerUid,
+                        "workerName" to workerName,
+                        "workerEmail" to workerEmail,
+                        "finisherUid" to selectedFinisherUid,
+                        "finisherName" to selectedFinisherName,
+                        "finisherEmail" to selectedFinisherEmail,
                         "hairstyleId" to selectedStyleId,
                         "styleName" to selectedStyle,
-                        "earning" to commission,
+                        "workerCommission" to workerCommission,
+                        "finisherAmount" to finisherAmount,
                         "timestamp" to Timestamp.now(),
                         "exactDay" to exactDay,
                         "exactMonth" to exactMonth,
                         "exactYear" to exactYear,
-                        "exactDate" to exactDate
+                        "exactDate" to exactDate,
+                        "exactTime" to exactTime,
+                        "exactDayName" to exactDayName
                     )
 
                     db.collection("worker_jobs")
                         .add(job)
                         .addOnSuccessListener {
+                            Toast.makeText(context, "Job saved", Toast.LENGTH_SHORT).show()
+
                             selectedStyle = ""
                             selectedStyleId = ""
-                            selectedCost = 0.0
-                            commission = 0.0
-
-                            Toast.makeText(
-                                context,
-                                "Job saved successfully",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                        }
-                        .addOnFailureListener {
-                            Toast.makeText(
-                                context,
-                                "Failed to save job",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            workerCommission = 0.0
+                            finisherAmount = 0.0
+                            selectedFinisherName = ""
+                            selectedFinisherUid = ""
+                            selectedFinisherEmail = ""
                         }
                 },
                 modifier = Modifier.fillMaxWidth()
@@ -217,21 +281,10 @@ fun WorkersScreen() {
                 Text("Save Job")
             }
         }
-
-        Spacer(modifier = Modifier.height(30.dp))
-
-        WorkerEarningsSection(
-            email = workerEmail,
-            workerUid = workerUid
-        )
     }
 }
-
 @Composable
-fun WorkerEarningsSection(
-    email: String,
-    workerUid: String
-) {
+fun WorkerEarningsSection(email: String, workerUid: String) {
     val db = FirebaseFirestore.getInstance()
     var selectedTab by remember { mutableStateOf("Today") }
     val jobsList = remember { mutableStateListOf<WorkerJob>() }
